@@ -1,0 +1,23 @@
+[tools]
+rust = { version = "1.100.1", components = "rustfmt,clippy" }
+
+[tasks.build]
+description = "Build the release binary"
+run = "cargo build --release --locked"
+
+[tasks.test]
+description = "Run formatting, lint and unit tests"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --all-targets --locked -- -D warnings",
+  "cargo test --locked",
+]
+
+[tasks.install]
+description = "Build, then install into the user session"
+depends = ["build"]
+run = "target/release/cosmic-latn-caps install"
+
+[tasks.uninstall]
+description = "Remove everything that install added"
+run = "target/release/cosmic-latn-caps uninstall"

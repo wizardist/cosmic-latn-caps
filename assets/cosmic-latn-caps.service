@@ -1,0 +1,13 @@
+[Unit]
+Description=Caps Lock switch between the last-used Latin and non-Latin layouts
+PartOf=cosmic-session.target
+After=cosmic-session.target
+ConditionEnvironment=XDG_CURRENT_DESKTOP=COSMIC
+
+[Service]
+ExecStart=%h/.local/bin/cosmic-latn-caps run
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=cosmic-session.target

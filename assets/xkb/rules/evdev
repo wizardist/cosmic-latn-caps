@@ -1,0 +1,4 @@
+! include %S/evdev
+
+! option = symbols
+  caps:latn_switch = +latn_caps(switch)

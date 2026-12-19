@@ -1,0 +1,19 @@
+[package]
+name = "cosmic-latn-caps"
+version = "0.2.0"
+edition = "2024"
+description = "Caps Lock switches between the last-used Latin and non-Latin keyboard layouts in COSMIC"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+cosmic-protocols = { git = "https://github.com/pop-os/cosmic-protocols", default-features = false, features = ["client"] }
+libloading = "0.8"
+log = "0.4"
+env_logger = "0.11"
+wayland-client = "0.31"
+
+[profile.release]
+lto = true
+strip = true
