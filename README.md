@@ -143,4 +143,4 @@ journalctl --user -u cosmic-latn-caps -f
 cosmic-latn-caps status
 ```
 
-Set `RUST_LOG=debug` in the service to log every layout change.
+Set `COSMIC_LATN_CAPS_DEBUG=1` in the service to log every layout change.

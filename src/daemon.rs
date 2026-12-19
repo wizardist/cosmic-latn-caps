@@ -9,11 +9,16 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
+
+fn debug() -> bool {
+    static DEBUG: OnceLock<bool> = OnceLock::new();
+    *DEBUG.get_or_init(|| std::env::var_os("COSMIC_LATN_CAPS_DEBUG").is_some_and(|v| v == "1"))
+}
 
 pub fn socket_path() -> Result<PathBuf> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
@@ -64,7 +69,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for App {
             let layout = app.manager.get_keyboard_layout(&keyboard, qh, ());
             app.shared.lock().unwrap().layout = Some(layout);
             app.keyboard = Some(keyboard);
-            log::info!("tracking the seat keyboard");
+            eprintln!("tracking the seat keyboard");
         }
     }
 }
@@ -82,18 +87,18 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for App {
             return;
         };
         if format != WEnum::Value(wl_keyboard::KeymapFormat::XkbV1) {
-            log::warn!("ignoring keymap in unknown format {format:?}");
+            eprintln!("warning: ignoring keymap in unknown format {format:?}");
             return;
         }
         let mut buf = vec![0u8; size as usize];
         if let Err(err) = File::from(fd).read_exact_at(&mut buf, 0) {
-            log::error!("cannot read keymap: {err}");
+            eprintln!("error: cannot read keymap: {err}");
             return;
         }
         let text = String::from_utf8_lossy(&buf);
         let layouts = parse_keymap(text.trim_end_matches('\0'));
         for (g, l) in layouts.iter().enumerate() {
-            log::info!("layout {g}: {} [{}]", l.name, l.script);
+            eprintln!("layout {g}: {} [{}]", l.name, l.script);
         }
         app.shared.lock().unwrap().switcher.set_layouts(layouts);
     }
@@ -109,7 +114,9 @@ impl Dispatch<ZcosmicKeyboardLayoutV1, ()> for App {
         _: &QueueHandle<Self>,
     ) {
         if let zcosmic_keyboard_layout_v1::Event::Group { group } = event {
-            log::debug!("active group {group}");
+            if debug() {
+                eprintln!("active group {group}");
+            }
             app.shared.lock().unwrap().switcher.on_group(group);
         }
     }
@@ -180,7 +187,7 @@ pub fn run() -> Result<()> {
 
     let path = socket_path()?;
     let listener = bind_socket(&path)?;
-    log::info!("listening on {}", path.display());
+    eprintln!("listening on {}", path.display());
     {
         let conn = conn.clone();
         std::thread::spawn(move || {
@@ -189,7 +196,7 @@ pub fn run() -> Result<()> {
                     .map_err(anyhow::Error::from)
                     .and_then(|s| handle_client(s, &shared, &conn));
                 if let Err(err) = result {
-                    log::warn!("control client failed: {err:#}");
+                    eprintln!("warning: control client failed: {err:#}");
                 }
             }
         });
