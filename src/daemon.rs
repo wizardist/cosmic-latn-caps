@@ -8,13 +8,15 @@ use std::fs::File;
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 
 fn debug() -> bool {
-    std::env::var_os("COSMIC_LATN_CAPS_DEBUG").is_some_and(|v| v == "1")
+    static DEBUG: LazyLock<bool> =
+        LazyLock::new(|| std::env::var_os("COSMIC_LATN_CAPS_DEBUG").is_some_and(|v| v == "1"));
+    *DEBUG
 }
 
 fn socket_path() -> Result<PathBuf> {
@@ -92,7 +94,9 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for App {
             eprintln!("error: cannot read keymap: {err}");
             return;
         }
-        let latin = parse_keymap(&String::from_utf8_lossy(&buf));
+        let keymap = String::from_utf8(buf)
+            .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned());
+        let latin = parse_keymap(&keymap);
         for (group, latin) in latin.iter().enumerate() {
             let script = if *latin { "Latin" } else { "non-Latin" };
             eprintln!("layout {group}: {script}");

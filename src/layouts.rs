@@ -8,12 +8,6 @@ fn is_ascii_letter(keysym: &str) -> bool {
     keysym.len() == 1 && keysym.as_bytes()[0].is_ascii_alphabetic()
 }
 
-fn key_body<'a>(keymap: &'a str, key: &str) -> Option<&'a str> {
-    let needle = format!("key <{key}>");
-    let rest = &keymap[keymap.find(&needle)? + needle.len()..];
-    Some(&rest[..rest.find("};")?])
-}
-
 fn level1_symbols(body: &str) -> impl Iterator<Item = (usize, &str)> {
     body.split("symbols[Group").skip(1).filter_map(|chunk| {
         let (number, rest) = chunk.split_once(']')?;
@@ -26,12 +20,26 @@ fn level1_symbols(body: &str) -> impl Iterator<Item = (usize, &str)> {
 /// Tells for each group if most of its letter keys type ASCII letters.
 pub fn parse_keymap(keymap: &str) -> Vec<bool> {
     let mut scores: Vec<i32> = Vec::new();
-    for body in LETTER_KEYS.iter().filter_map(|key| key_body(keymap, key)) {
+    let mut seen = [false; LETTER_KEYS.len()];
+    for chunk in keymap.split("key <").skip(1) {
+        let Some((name, rest)) = chunk.split_once('>') else {
+            continue;
+        };
+        let Some(index) = LETTER_KEYS.iter().position(|&key| key == name) else {
+            continue;
+        };
+        if std::mem::replace(&mut seen[index], true) {
+            continue;
+        }
+        let body = rest.find("};").map_or("", |end| &rest[..end]);
         for (group, keysym) in level1_symbols(body) {
             if scores.len() <= group {
                 scores.resize(group + 1, 0);
             }
             scores[group] += if is_ascii_letter(keysym) { 1 } else { -1 };
+        }
+        if seen.iter().all(|&seen| seen) {
+            break;
         }
     }
     scores.into_iter().map(|score| score >= 0).collect()
@@ -107,6 +115,16 @@ xkb_symbols "pc+se(us)+by:2+ru:3+inet(evdev)" {
     #[test]
     fn parses_scripts_of_groups() {
         assert_eq!(parse_keymap(KEYMAP), [L, N, N]);
+    }
+
+    #[test]
+    fn uses_first_definition_of_a_key() {
+        let keymap = "\
+key <AC01> { symbols[Group1]= [ a, A ], symbols[Group2]= [ Cyrillic_ef ] };
+key <AC01> { symbols[Group1]= [ Cyrillic_ef ], symbols[Group2]= [ Cyrillic_ef ] };
+key <AC01> { symbols[Group1]= [ Cyrillic_ef ], symbols[Group2]= [ Cyrillic_ef ] };
+";
+        assert_eq!(parse_keymap(keymap), [L, N]);
     }
 
     #[test]
