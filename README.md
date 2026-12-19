@@ -40,8 +40,6 @@ user service starts with the session. It:
 ## Requirements
 
 - cosmic-comp from July 2026 or later (it has `zcosmic_keyboard_layout_v1`).
-- `libxkbcommon.so.0`. The program loads it to test the keymap before it
-  changes anything.
 - [mise](https://mise.jdx.dev/) to build.
 
 ## Install
@@ -55,33 +53,22 @@ Then **log out and log in**, if this is the first install. COSMIC looks in
 `~/.config/xkb` only if the directory existed at login. Until you log in
 again, Caps Lock switches the layout and also turns on capitals.
 
-To see first what would change:
-
-```sh
-mise run build
-target/release/cosmic-latn-caps check               # tests the keymap only
-target/release/cosmic-latn-caps install --dry-run
-```
-
 What `install` does:
 
 1. Stops if something else already uses Caps Lock, in the shortcuts or the XKB
    options.
-2. Tests your keymap with the new option.
-3. Copies the binary to `~/.local/bin`.
-4. Writes the XKB files and tests the keymap again, the way COSMIC loads it.
-5. Enables and starts the service.
-6. Adds the shortcut.
-7. Adds the option to `xkb_config`, so COSMIC loads the new keymap.
+2. Copies the binary to `~/.local/bin`.
+3. Writes the XKB files.
+4. Enables and starts the service.
+5. Adds the shortcut.
+6. Adds the option to `xkb_config`, so COSMIC loads the new keymap.
 
-Before it edits a COSMIC file, it saves a copy to
-`~/.local/state/cosmic-latn-caps/backup`. It is safe to run again: files that
-are already correct stay as they are. To upgrade, run it again.
+It is safe to run again: files that are already correct stay as they are. To
+upgrade, run it again.
 
 ## Uninstall
 
 ```sh
-cosmic-latn-caps uninstall --dry-run
 cosmic-latn-caps uninstall
 ```
 
@@ -96,10 +83,8 @@ directories, so a later install needs no new login.
 |---------|--------------|
 | `run` | Runs the helper. The service starts it. |
 | `toggle` | Switches to the last-used layout of the other script. Caps Lock runs it. |
-| `status` | Shows the layouts, the active one and the last-used ones. |
-| `check` | Tests the keymap with the option. Changes nothing. |
-| `install [--dry-run]` | Installs everything. |
-| `uninstall [--dry-run]` | Removes what `install` added. |
+| `install` | Installs everything. |
+| `uninstall` | Removes what `install` added. |
 
 ## Files
 
@@ -112,7 +97,8 @@ directories, so a later install needs no new login.
 | `~/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom` | `install` adds one shortcut |
 | `~/.config/cosmic/com.system76.CosmicComp/v1/xkb_config` | `install` adds one option |
 
-The program edits the COSMIC files as text and touches only its own entry.
+The program edits the COSMIC files as text and touches only its own entry. It
+expects the format that COSMIC writes, and stops if a file looks different.
 
 ## Known limits
 
@@ -129,9 +115,8 @@ The program edits the COSMIC files as text and touches only its own entry.
 
   An existing `~/.config/xkb/symbols/latn_caps` with other content also stops
   `install`.
-- A layout counts as non-Latin when most of its letter keys are non-Latin
-  (Cyrillic, Greek, Hebrew, Arabic, Georgian, Armenian, Thai, Korean, kana, or
-  other Unicode outside the Latin blocks).
+- A layout counts as Latin when most of its 26 letter keys type the ASCII
+  letters `a` to `z`. All other layouts count as non-Latin.
 - `zcosmic_keyboard_layout_v1` is unstable. A COSMIC release can change it.
 - The helper tracks only the first keyboard of the first seat.
 
@@ -140,7 +125,8 @@ The program edits the COSMIC files as text and touches only its own entry.
 ```sh
 systemctl --user status cosmic-latn-caps
 journalctl --user -u cosmic-latn-caps -f
-cosmic-latn-caps status
 ```
+
+The log shows the script of each layout and every failed toggle.
 
 Set `COSMIC_LATN_CAPS_DEBUG=1` in the service to log every layout change.
